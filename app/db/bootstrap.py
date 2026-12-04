@@ -5,38 +5,52 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import inspect, select, text
+from sqlalchemy import Engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
 from ..models import StatuteSection
 from .migrations import MIGRATIONS, run_migrations
 from .seed import seed_statutes
-from .session import Base, engine
+from .session import Base, engine, make_engine
 
 logger = logging.getLogger("legalshield")
 _INIT_LOCK_ID = 727_401
 
 
 @contextmanager
-def _init_lock() -> Iterator[None]:
+def _migration_engine() -> Iterator[Engine]:
+    """A direct connection for schema changes when one is configured, else the app engine."""
+    settings = get_settings()
+    if settings.migration_url == settings.sqlalchemy_url:
+        yield engine
+        return
+    direct = make_engine(settings.migration_url)
+    try:
+        yield direct
+    finally:
+        direct.dispose()
+
+
+@contextmanager
+def _init_lock(target: Engine) -> Iterator[None]:
     """Stop two cold-starting instances from initialising PostgreSQL at the same time."""
-    if engine.dialect.name != "postgresql":
+    if target.dialect.name != "postgresql":
         yield
         return
-    with engine.begin() as conn:  # held by this transaction, so it also works through a pooler
+    with target.begin() as conn:  # held by this transaction, so it also works through a pooler
         conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _INIT_LOCK_ID})
         yield
 
 
 def init_database() -> dict[str, int]:
     """Idempotent: safe to run on every start and from `python -m app.cli init-db`."""
-    with _init_lock():
-        Base.metadata.create_all(bind=engine)
-        applied = run_migrations(engine)
+    with _migration_engine() as target, _init_lock(target):
+        Base.metadata.create_all(bind=target)
+        applied = run_migrations(target)
         if applied:
             logger.info("Database migrations applied: %s", ", ".join(applied))
-        with Session(engine) as db:
+        with Session(target) as db:
             counts = seed_statutes(db)
     logger.info("Statute seed: %s", counts)
     return counts

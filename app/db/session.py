@@ -2,7 +2,7 @@
 import os
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -25,8 +25,11 @@ def _engine_options(url: str) -> dict:
     return options
 
 
-_url = get_settings().sqlalchemy_url
-engine = create_engine(_url, **_engine_options(_url))
+def make_engine(url: str) -> Engine:
+    return create_engine(url, **_engine_options(url))
+
+
+engine = make_engine(get_settings().sqlalchemy_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 

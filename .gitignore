@@ -9,3 +9,5 @@ __pycache__/
 *.sqlite3
 uploads/
 .vercel/
+.neon
+node_modules/

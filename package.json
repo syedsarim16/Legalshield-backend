@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "build": ".venv\\Scripts\\python.exe -m compileall -q app && .venv\\Scripts\\python.exe -c \"import app.main; print('build ok: app imports')\""
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20"
+  }
+}

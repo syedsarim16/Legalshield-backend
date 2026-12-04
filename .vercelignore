@@ -11,3 +11,9 @@ tests/
 .vscode/
 run.ps1
 run.cmd
+# Neon CLI tooling (Node) - the deployed app is Python only
+neon.ts
+package.json
+package-lock.json
+node_modules/
+.neon

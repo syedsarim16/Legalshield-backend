@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # development: local machine. staging / production: deployed (strict secret checks).
     app_env: str = "development"
     database_url: str = "sqlite:///./legalshield.db"
+    # Neon's direct (non-pooler) string, used only to create and migrate tables.
+    database_url_unpooled: str | None = None
     # Create / upgrade tables and seed the statute records when the server starts.
     auto_init_db: bool = True
 
@@ -74,6 +76,7 @@ class Settings(BaseSettings):
     )
 
     @field_validator(
+        "database_url_unpooled",
         "cnic_encryption_key",
         "smtp_host",
         "smtp_username",
@@ -105,7 +108,24 @@ class Settings(BaseSettings):
     @property
     def sqlalchemy_url(self) -> str:
         """Hosted Postgres providers hand out `postgres://` URLs; SQLAlchemy needs the driver name."""
-        url = self.database_url.strip()
+        return self._with_driver(self.database_url)
+
+    @property
+    def migration_url(self) -> str:
+        """The direct URL for schema changes, if it points at the same database as DATABASE_URL.
+
+        A leftover direct URL for a different database is ignored, so migrations can
+        never run against a database other than the one the application uses.
+        """
+        pooled = self.sqlalchemy_url
+        if not self.database_url_unpooled:
+            return pooled
+        direct = self._with_driver(self.database_url_unpooled)
+        return direct if direct == pooled.replace("-pooler.", ".", 1) else pooled
+
+    @staticmethod
+    def _with_driver(value: str) -> str:
+        url = value.strip()
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix) :]
