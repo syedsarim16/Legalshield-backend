@@ -1,0 +1,13 @@
+# secrets and local data - never upload
+.env
+.env.*
+!.env.example
+*.db
+uploads/
+.venv/
+__pycache__/
+.pytest_cache/
+tests/
+.vscode/
+run.ps1
+run.cmd
