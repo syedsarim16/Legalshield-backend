@@ -31,7 +31,7 @@ def create_app() -> FastAPI:
         description="Authentication and roles, legal chat, PPC/CrPC sections, lawyer directory and administration.",
         lifespan=lifespan,
     )
-    origin = settings.cors_origin_list
+    origins = settings.cors_origin_list
     wildcard = "*" in origins
     application.add_middleware(
         CORSMiddleware,
